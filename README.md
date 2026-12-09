@@ -48,22 +48,115 @@ The most frequent test error was a true score of 6 predicted as 5 (118 wines). S
 
 After duplicate removal the saved split is 3,192 train / 1,064 validation / 1,064 test, from 1,599 red rows (240 exact duplicates) and 4,898 white rows (937 exact duplicates). There are no missing values.
 
-## Getting started
+## How to run
 
-The red and white CSVs already live in `wine+quality/`. The notebook looks there first, then beside itself, then in `data/`, `work/`, and `../work/`.
+The project runs as the notebook [`ANN_Assignment_06_Wine_Quality.ipynb`](ANN_Assignment_06_Wine_Quality.ipynb). The red and white CSVs already live in `wine+quality/`. No environment variables, API keys, database, or separate model file are required.
+
+### Prerequisites
+
+- Python 3.12. The notebook kernel metadata records 3.12.0.
+- Git.
+- PyTorch, pandas, NumPy, scikit-learn, Matplotlib, and Jupyter. Jupyter installs IPython (imported by the notebook) and the notebook kernel.
+
+The repository does not pin NumPy, Matplotlib, or Jupyter. The outputs saved in the notebook were produced with PyTorch 2.11.0+cpu, scikit-learn 1.6.1, and pandas 2.3.3. Install those three at those versions so the stack matches that run.
+
+On Debian or Ubuntu, the `venv` module is a separate package. If `python3 -m venv` reports that ensurepip is unavailable:
+
+```bash
+sudo apt install python3.12-venv
+```
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/aroshwijesinghe/wine-quality-neural-network.git
 cd wine-quality-neural-network
-python3 -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install torch pandas numpy scikit-learn matplotlib jupyter
-jupyter notebook ANN_Assignment_06_Wine_Quality.ipynb
 ```
 
-In Jupyter, choose a Python 3 kernel and use **Restart Kernel and Run All Cells**. Training runs on CPU. Re-running reproduces the saved outputs when the same package stack and seed are used; a different PyTorch build can change the checkpoint slightly because the training loop is deterministic only within one runtime.
+### 2. Create a virtual environment
 
-To score a new wine, call `predict_quality` with a DataFrame that has the 11 chemical columns and `wine_type` (`"red"` or `"white"`). The top softmax probability in the demo is an uncalibrated model score.
+Linux and macOS:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Windows Command Prompt. Use `py -3.12` when the Python launcher is installed; otherwise use `python` if that command is Python 3.12:
+
+```bat
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+```
+
+Windows PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks the script, allow it for the current window and activate again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
+```
+
+### 3. Install dependencies
+
+After activation, `python` is the interpreter inside the environment on Linux, macOS, and Windows. The notebook keeps tensors on CPU (`torch.set_num_threads(1)` and `torch.use_deterministic_algorithms(True)`). Install the CPU build of PyTorch 2.11.0, which is the build printed in the saved notebook (`2.11.0+cpu`):
+
+```bash
+python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install pandas==2.3.3 scikit-learn==1.6.1 numpy matplotlib jupyter
+```
+
+Run them as two commands. `--index-url` limits the first install to the PyTorch CPU index, which does not host pandas, scikit-learn, NumPy, Matplotlib, or Jupyter.
+
+### 4. Data files
+
+Both tables are already in the clone. They are semicolon-separated, and the notebook reads them with `sep=";"`:
+
+- `wine+quality/winequality-red.csv`
+- `wine+quality/winequality-white.csv`
+
+The loader searches, in order, `wine+quality/`, the current directory, `data/`, `work/`, and `../work/`, and uses the first directory that contains both files.
+
+### 5. Start Jupyter and train
+
+From the repository root, with the virtual environment still active:
+
+```bash
+python -m jupyter notebook ANN_Assignment_06_Wine_Quality.ipynb
+```
+
+The terminal prints a URL on port 8888, usually `http://127.0.0.1:8888`, plus a login token. If 8888 is already in use, Jupyter prints the next free port. Choose the Python 3 kernel from this environment and use **Restart Kernel and Run All Cells**.
+
+With the versions above, the first cell prints:
+
+```text
+PyTorch 2.11.0+cpu | scikit-learn 1.6.1 | pandas 2.3.3
+```
+
+Later cells show the file audit (1,599 red rows and 4,898 white rows, no missing values), the 3,192 / 1,064 / 1,064 split, the network (3,143 trainable parameters), the training curves, the held-out metrics, a confusion matrix, and five example predictions. Training runs on CPU for at most 120 epochs and stops sooner when validation macro F1 has not improved for 24 epochs.
+
+The figures in [Results](#results) are the outputs saved in the notebook. A re-run uses `SEED = 42` and the same procedure. The restored epoch can still differ from one machine to another: deterministic mode holds inside a single runtime, and NumPy is not pinned.
+
+### Score a new wine
+
+After the training cells have run, call `predict_quality` with a DataFrame that has the 11 chemical columns and `wine_type` (`"red"` or `"white"`). The top softmax probability in the demo is an uncalibrated model score.
+
+### Tests
+
+There is no separate test suite. Running every cell is the check. The notebook asserts 11 chemical inputs, finite values, that every observed score appears on both sides of each split, and that one chemical profile is not placed in two splits. A failed assert stops that cell.
+
+### Troubleshooting
+
+- `FileNotFoundError: Place both wine-quality CSV files in the wine+quality folder or beside this notebook.` The kernel's working directory does not contain both CSVs in any searched folder. Start Jupyter from the repository root so `wine+quality/` is visible. Leave the semicolon delimiter as it is in the files.
+- `ModuleNotFoundError` for `torch` or another library means the kernel is not this virtual environment. Start Jupyter with `python -m jupyter` from the activated environment, then pick that Python 3 kernel.
+- `ValueError: wine_type must be 'red' or 'white'.` `predict_quality` only accepts those two strings.
+- `ValueError: No candidate fold represents all quality scores on both sides.` Each split keeps every score that is present on both sides. The CSVs in this repository satisfy that. Filtering or replacing them so a score disappears raises this error.
 
 ## Project structure
 
